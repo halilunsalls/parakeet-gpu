@@ -63,6 +63,10 @@ class GPUSession(_OriginalInferenceSession):
     """
     ort.InferenceSession subclass that routes inference to the CUDA device.
     Falls back to CPU if CUDA is unavailable (e.g. during local dev without GPU).
+
+    Uses the explicit providers + provider_options split format required by
+    onnxruntime >= 1.17 — mixing tuples and strings in a single providers list
+    causes "Only string values for 'providers' are supported" errors.
     """
 
     def __init__(
@@ -70,6 +74,7 @@ class GPUSession(_OriginalInferenceSession):
         path_or_bytes: object,
         sess_options: object = None,
         providers: object = None,
+        provider_options: object = None,  # accept and discard — we override
         **kwargs: object,
     ) -> None:
         from app.config import settings  # local import avoids circular at module load
@@ -79,16 +84,21 @@ class GPUSession(_OriginalInferenceSession):
 
         available = ort.get_available_providers()
         if "CUDAExecutionProvider" in available:
-            gpu_providers = [
-                ("CUDAExecutionProvider", {"device_id": settings.cuda_device_id}),
-                "CPUExecutionProvider",
-            ]
+            gpu_providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+            gpu_provider_options = [{"device_id": settings.cuda_device_id}, {}]
             logger.debug("ONNX session → CUDAExecutionProvider (device %d)", settings.cuda_device_id)
         else:
             gpu_providers = ["CPUExecutionProvider"]
+            gpu_provider_options = [{}]
             logger.warning("CUDAExecutionProvider not available — falling back to CPU")
 
-        super().__init__(path_or_bytes, sess_options=opts, providers=gpu_providers, **kwargs)
+        super().__init__(
+            path_or_bytes,
+            sess_options=opts,
+            providers=gpu_providers,
+            provider_options=gpu_provider_options,
+            **kwargs,
+        )
 
 
 ort.InferenceSession = GPUSession  # type: ignore[assignment]
