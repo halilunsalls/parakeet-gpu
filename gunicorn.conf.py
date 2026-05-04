@@ -12,6 +12,15 @@ Usage (Unix socket, behind Nginx):
 """
 import os
 
+# Make pip-installed nvidia-cudnn-cu12 visible to onnxruntime-gpu.
+# When cuDNN is installed via pip (not system), its shared libraries live inside
+# the dist-packages/nvidia tree and are not on the default LD_LIBRARY_PATH.
+_cudnn_lib = "/usr/local/lib/python3.11/dist-packages/nvidia/cudnn/lib"
+if os.path.isdir(_cudnn_lib):
+    os.environ["LD_LIBRARY_PATH"] = (
+        _cudnn_lib + ":" + os.environ.get("LD_LIBRARY_PATH", "")
+    )
+
 bind             = os.environ.get("BIND", "0.0.0.0:8000")
 worker_class     = "uvicorn.workers.UvicornWorker"
 workers          = 1          # single process — GPU model is not fork-safe
