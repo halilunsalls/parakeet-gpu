@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parakeet STT API Service</title>
+  <style>
+    :root {
+      --primary: #8c008c;
+      --secondary: #b84db8;
+      --accent: #d98cd9;
+      --light: #fff;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, var(--primary), var(--secondary), var(--accent));
+      color: var(--light);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ── Floating shapes ── */
+    .background-shapes { position: absolute; width: 100%; height: 100%; z-index: 0; opacity: 0.5; }
+    .background-shapes span {
+      position: absolute;
+      display: block;
+      background: rgba(255,255,255,.15);
+      animation: move 25s linear infinite;
+      border-radius: 3px;
+    }
+    @keyframes move {
+      0%   { transform: translateY(0) rotate(0deg);    opacity: 1; border-radius: 0; }
+      100% { transform: translateY(-1000px) rotate(720deg); opacity: 0; border-radius: 50%; }
+    }
+
+    /* ── Container ── */
+    .container {
+      text-align: center;
+      padding: 20px;
+      max-width: 800px;
+      z-index: 1;
+      animation: fadeIn 1s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .title {
+      font-size: 3rem;
+      font-weight: 700;
+      margin-bottom: 0.4em;
+      background: linear-gradient(to right, #fff, #ddd);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      font-size: 1.5rem;
+      font-weight: 300;
+      margin-bottom: 1.5em;
+    }
+
+    .version-badge {
+      background: rgba(255,255,255,.2);
+      border-radius: 100px;
+      padding: 10px 30px;
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 40px;
+      display: inline-block;
+    }
+
+    /* ── Status card ── */
+    .status-card {
+      background: rgba(255,255,255,.1);
+      border: 1px solid rgba(255,255,255,.15);
+      border-radius: 14px;
+      padding: 20px 32px;
+      backdrop-filter: blur(6px);
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 1rem;
+      margin-bottom: 16px;
+    }
+    .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #facc15;
+      animation: pulse 2s infinite;
+      flex-shrink: 0;
+    }
+    .dot.ready { background: #4ade80; }
+    .dot.error { background: #f87171; animation: none; }
+    @keyframes pulse {
+      0%,100% { opacity:1; transform:scale(1); }
+      50%      { opacity:.5; transform:scale(.8); }
+    }
+    .status-text { font-weight: 500; }
+    .status-meta { opacity: .7; font-size: .85rem; margin-left: 4px; }
+
+    /* ── GPU badge ── */
+    .gpu-badge {
+      background: rgba(74, 222, 128, .15);
+      border: 1px solid rgba(74, 222, 128, .3);
+      border-radius: 100px;
+      padding: 6px 18px;
+      font-size: .85rem;
+      display: inline-block;
+      color: #4ade80;
+    }
+    .gpu-badge.no-gpu {
+      background: rgba(251, 191, 36, .15);
+      border-color: rgba(251, 191, 36, .3);
+      color: #fbbf24;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      position: absolute;
+      bottom: 20px;
+      font-size: .9em;
+      color: rgba(255,255,255,.8);
+      text-align: center;
+      width: 100%;
+      padding: 0 20px;
+      z-index: 1;
+    }
+    .footer a {
+      color: var(--light);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 768px) {
+      .title    { font-size: 2.2rem; }
+      .subtitle { font-size: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="background-shapes">
+    <span style="top:80%;left:10%;width:15px;height:15px;animation-delay:0s;"></span>
+    <span style="top:70%;left:25%;width:25px;height:25px;animation-delay:2s;"></span>
+    <span style="top:40%;left:40%;width:20px;height:20px;animation-delay:4s;"></span>
+    <span style="top:60%;left:70%;width:15px;height:15px;animation-delay:1s;"></span>
+    <span style="top:90%;left:85%;width:30px;height:30px;animation-delay:3s;"></span>
+    <span style="top:20%;left:15%;width:20px;height:20px;animation-delay:5s;"></span>
+    <span style="top:30%;left:65%;width:25px;height:25px;animation-delay:2.5s;"></span>
+    <span style="top:50%;left:50%;width:15px;height:15px;animation-delay:6s;"></span>
+  </div>
+
+  <div class="container">
+    <h1 class="title">Parakeet STT</h1>
+    <h2 class="subtitle">Speech-to-Text API Service</h2>
+    <div class="version-badge">Version {{ version }}</div>
+
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+      <div class="status-card">
+        <div class="dot" id="dot"></div>
+        <span class="status-text" id="status-text">Checking status…</span>
+        <span class="status-meta" id="status-meta"></span>
+      </div>
+      <div class="gpu-badge" id="gpu-badge" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div class="footer">
+    Parakeet STT API Service
+  </div>
+
+  <script>
+    async function checkStatus() {
+      try {
+        const r = await fetch('/health');
+        const d = await r.json();
+        const ready = d.status === 'ready';
+        document.getElementById('dot').className = 'dot ' + (ready ? 'ready' : '');
+        document.getElementById('status-text').textContent = ready ? 'Service Ready' : 'Initializing…';
+        document.getElementById('status-meta').textContent =
+          `${d.workers_ready} / ${d.workers_expected} workers`;
+      } catch {
+        document.getElementById('dot').className = 'dot error';
+        document.getElementById('status-text').textContent = 'Service Unreachable';
+        document.getElementById('status-meta').textContent = '';
+      }
+
+      try {
+        const r2 = await fetch('/api/status');
+        const d2 = await r2.json();
+        const badge = document.getElementById('gpu-badge');
+        badge.style.display = 'inline-block';
+        if (d2.cuda_available && d2.gpu) {
+          badge.className = 'gpu-badge';
+          const vram = d2.gpu.vram_total_mb ? ` · ${d2.gpu.vram_total_mb} MB VRAM` : '';
+          badge.textContent = `GPU: ${d2.gpu.name}${vram}`;
+        } else {
+          badge.className = 'gpu-badge no-gpu';
+          badge.textContent = 'Running on CPU (no GPU detected)';
+        }
+      } catch { /* status endpoint optional */ }
+    }
+    checkStatus();
+    setInterval(checkStatus, 10000);
+  </script>
+
+</body>
+</html>

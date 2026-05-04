@@ -1,0 +1,25 @@
+# ── Web server ────────────────────────────────────────────────────────────────
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.34.0
+gunicorn>=23.0.0
+python-multipart>=0.0.20
+jinja2>=3.1.0
+
+# ── Configuration ─────────────────────────────────────────────────────────────
+pydantic-settings>=2.7.0
+
+# ── Security & rate-limiting ──────────────────────────────────────────────────
+slowapi>=0.1.9
+
+# ── STT / ONNX (GPU) ──────────────────────────────────────────────────────────
+# Requires CUDA 12.x on host. Do NOT install onnxruntime alongside this.
+onnx-asr
+onnxruntime-gpu>=1.20.0
+huggingface-hub>=0.28.0
+
+# ── Audio processing ──────────────────────────────────────────────────────────
+librosa>=0.10.0
+numpy>=1.26.0
+
+# ── Observability ─────────────────────────────────────────────────────────────
+psutil>=6.0.0
