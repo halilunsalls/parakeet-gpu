@@ -1,9 +1,36 @@
 from __future__ import annotations
 
-from typing import List
+import json
+from typing import Any, List, Tuple, Type
 
-from pydantic import field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, EnvSettingsSource, SettingsConfigDict
+
+_LIST_FIELDS = {"api_keys", "cors_origins", "allowed_extensions"}
+
+
+class _CommaListEnvSource(EnvSettingsSource):
+    """Env source that accepts comma-separated strings for List[str] fields.
+
+    pydantic-settings ≥2.4 calls json.loads() on complex fields before
+    field validators run, which breaks comma-separated values. This subclass
+    intercepts those fields and converts them to proper lists first.
+    """
+
+    def prepare_field_value(
+        self,
+        field_name: str,
+        field: Any,
+        value: Any,
+        value_is_complex: bool,
+    ) -> Any:
+        if field_name in _LIST_FIELDS and isinstance(value, str):
+            v = value.strip()
+            if not v:
+                return []
+            if v.startswith("["):
+                return json.loads(v)
+            return [item.strip() for item in v.split(",") if item.strip()]
+        return super().prepare_field_value(field_name, field, value, value_is_complex)
 
 
 class Settings(BaseSettings):
@@ -11,7 +38,24 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        env_ignore_empty=True,
     )
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: Type[BaseSettings],
+        init_settings: Any,
+        env_settings: Any,
+        dotenv_settings: Any,
+        file_secret_settings: Any,
+    ) -> Tuple[Any, ...]:
+        return (
+            init_settings,
+            _CommaListEnvSource(settings_cls),
+            dotenv_settings,
+            file_secret_settings,
+        )
 
     # ── App ──────────────────────────────────────────────────────────────────
     app_title: str = "Parakeet STT"
@@ -52,14 +96,5 @@ class Settings(BaseSettings):
     # ── Logging ───────────────────────────────────────────────────────────────
     log_level: str = "INFO"
     log_dir: str = "logs"
-
-    # ── Validators ────────────────────────────────────────────────────────────
-    @field_validator("api_keys", "cors_origins", "allowed_extensions", mode="before")
-    @classmethod
-    def _parse_list(cls, v: object) -> object:
-        if isinstance(v, str):
-            return [item.strip() for item in v.split(",") if item.strip()]
-        return v
-
 
 settings = Settings()
