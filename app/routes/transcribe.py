@@ -45,7 +45,12 @@ async def transcribe_audio(
             detail=f"Unsupported file type '{ext}'. Allowed: {settings.allowed_extensions}",
         )
 
+    req_start = time.perf_counter()
+
+    t_upload_start = time.perf_counter()
     content = await file.read()
+    t_upload = time.perf_counter() - t_upload_start
+
     if len(content) > _MAX_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
@@ -55,31 +60,34 @@ async def transcribe_audio(
     session_id = str(uuid.uuid4())
     temp_input = os.path.join(TEMP_DIR, f"stt_in_{session_id}")
     temp_wav = os.path.join(TEMP_DIR, f"stt_out_{session_id}.wav")
-    req_start = time.perf_counter()
 
     q = get_task_queue()
     logger.info(
-        "REQ START | session=%s  file=%s  size=%.1fKB  queue_depth=%d",
-        session_id[:8], filename, len(content) / 1024, q.qsize(),
+        "REQ START | session=%s  file=%s  size=%.1fKB  upload=%.3fs  queue_depth=%d",
+        session_id[:8], filename, len(content) / 1024, t_upload, q.qsize(),
     )
 
     try:
-        t = time.perf_counter()
+        t_save_start = time.perf_counter()
         with open(temp_input, "wb") as buf:
             buf.write(content)
-        logger.debug("Upload saved in %.3fs", time.perf_counter() - t)
+        t_save = time.perf_counter() - t_save_start
 
+        t_queue_start = time.perf_counter()
         loop = asyncio.get_event_loop()
         future: asyncio.Future = loop.create_future()
         await q.put((future, temp_input, temp_wav, session_id))
 
         w_id, w_device, text, n_samples, t_ffmpeg, t_librosa, t_infer, n_chunks = await future
+        t_queue = time.perf_counter() - t_queue_start
 
         total = time.perf_counter() - req_start
         rtf = t_infer / (n_samples / 16000) if n_samples else 0.0
         logger.info(
-            "REQ DONE | session=%s  W%d  device=%s  chunks=%d  total=%.3fs  infer=%.3fs  rtf=%.3f",
-            session_id[:8], w_id, w_device, n_chunks, total, t_infer, rtf,
+            "REQ DONE | session=%s  W%d  device=%s  chunks=%d  "
+            "total=%.3fs  upload=%.3fs  save=%.3fs  ffmpeg=%.3fs  librosa=%.3fs  infer=%.3fs  rtf=%.3f",
+            session_id[:8], w_id, w_device, n_chunks,
+            total, t_upload, t_save, t_ffmpeg, t_librosa, t_infer, rtf,
         )
 
         return JSONResponse(content={
@@ -87,6 +95,15 @@ async def transcribe_audio(
             "worker_id": w_id,
             "device": w_device,
             "chunks": n_chunks,
+            "timings": {
+                "upload_sec": round(t_upload, 3),
+                "save_sec": round(t_save, 3),
+                "queue_wait_sec": round(t_queue - t_ffmpeg - t_librosa - t_infer, 3),
+                "ffmpeg_sec": round(t_ffmpeg, 3),
+                "librosa_sec": round(t_librosa, 3),
+                "infer_sec": round(t_infer, 3),
+                "total_sec": round(total, 3),
+            },
             "infer_sec": round(t_infer, 3),
             "total_sec": round(total, 3),
             "rtf": round(rtf, 3),
